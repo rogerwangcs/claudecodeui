@@ -1,0 +1,121 @@
+import type { NormalizedMessage } from '@/shared/types';
+
+/**
+ * One message of a session's transcript, in CloudCLI's own wire shape. An
+ * adapter returns these from `loadMessages` and pushes them through
+ * `subscribe`; the chat renders them as is.
+ */
+export type ChatMessage = NormalizedMessage;
+
+/** The kinds a message can have (`text`, `tool_use`, `tool_result`, `stream_delta`, `complete`, ...). */
+export type ChatMessageKind = NormalizedMessage['kind'];
+
+/** One page of a session's messages, oldest first within the page. */
+export type ChatMessagePage = {
+  messages: ChatMessage[];
+  /** How many messages the whole session has, not just this page. */
+  total: number;
+  /** True when messages older than this page exist. */
+  hasMore: boolean;
+};
+
+/**
+ * How `loadMessages` pages. Pages count from the end of the transcript: an
+ * `offset` of 0 is the newest `limit` messages, an `offset` of `limit` the
+ * page before it. A `limit` of null asks for the whole transcript.
+ */
+export type ChatLoadOptions = {
+  limit?: number | null;
+  offset?: number;
+};
+
+/** What the composer sends. `content` is the typed text. */
+export type ChatSendOptions = {
+  /** Files the user attached, already read into memory. */
+  attachments?: ChatSendAttachment[];
+  /** The model the composer had selected, when the host exposes one. */
+  model?: string;
+  /** The permission mode the composer had selected. */
+  permissionMode?: string;
+};
+
+export type ChatSendAttachment = {
+  name: string;
+  mimeType?: string;
+  size?: number;
+  /** The file bytes. */
+  data: Blob;
+};
+
+/** A tool call waiting for a yes or no. */
+export type ChatApproval = {
+  requestId: string;
+  toolName: string;
+  /** The tool's input, shown to the person deciding. */
+  input?: unknown;
+  /** Extra context the host wants shown with the request. */
+  context?: unknown;
+};
+
+/** The answer to a {@link ChatApproval}. */
+export type ChatApprovalDecision = {
+  allow: boolean;
+  /** Shown to the agent when the call is denied. */
+  message?: string;
+  /** Replaces the tool's input when the person edited it before allowing. */
+  updatedInput?: unknown;
+};
+
+/** A file or image the chat links to, as bytes. */
+export type ChatFile = {
+  blob: Blob;
+  name?: string;
+  mimeType?: string;
+};
+
+export type ChatUnsubscribe = () => void;
+
+/**
+ * Everything `ChatView` needs from its host, with no transport baked in. The
+ * host decides whether these methods call HTTP routes, a socket, or a
+ * fixture. Every method takes the session id, so one adapter can serve any
+ * number of views.
+ *
+ * Live updates: a turn is finished when the adapter pushes a message of kind
+ * `complete`. The chat shows its working indicator from the moment the user
+ * sends until that message arrives. Streamed text can be pushed as
+ * `stream_delta` messages followed by `stream_end`, or as whole `text`
+ * messages.
+ */
+export interface ChatAdapter {
+  /** Loads one page of the session's messages. See {@link ChatLoadOptions} for paging. */
+  loadMessages(sessionId: string, options?: ChatLoadOptions): Promise<ChatMessagePage>;
+
+  /**
+   * Starts delivering messages that arrive after the view mounted. The
+   * returned function stops delivery. May return a promise for it.
+   */
+  subscribe(
+    sessionId: string,
+    onMessage: (message: ChatMessage) => void,
+  ): ChatUnsubscribe | Promise<ChatUnsubscribe>;
+
+  /** Sends the user's reply into the session. */
+  sendMessage(sessionId: string, content: string, options?: ChatSendOptions): Promise<void>;
+
+  /** Lists the session's tool calls that are still waiting for a decision. */
+  listApprovals(sessionId: string): Promise<ChatApproval[]>;
+
+  /** Allows or denies one pending tool call. */
+  decideApproval(
+    sessionId: string,
+    requestId: string,
+    decision: ChatApprovalDecision,
+  ): Promise<void>;
+
+  /** Reads a file or image the transcript links to. `path` is the string the message carries. */
+  readFile(sessionId: string, path: string): Promise<ChatFile>;
+
+  /** Interrupts the running turn. Optional: without it the stop button does nothing. */
+  abort?(sessionId: string): Promise<void>;
+}
