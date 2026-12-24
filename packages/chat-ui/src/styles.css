@@ -7,6 +7,213 @@
 @import '../../../src/index.css';
 @import 'katex/dist/katex.min.css';
 
+/*
+ * Preflight replacement. The package builds Tailwind with preflight OFF so it
+ * cannot reset the host page, which leaves every element inside the chat with
+ * its browser default (white buttons, serif text). This block is Tailwind v3's
+ * preflight ported under `.cui-root`: `html`/`:host`/`body` map to `.cui-root`
+ * and every other rule is prefixed. Each rule names `.cui-root` itself, so
+ * postcss-scope leaves it alone and nothing here can match outside the chat.
+ * Element parts sit in :where() so the rules stay at the lowest specificity and
+ * Tailwind utilities (`.cui-root .x`) always win.
+ */
+.cui-root *,
+.cui-root ::before,
+.cui-root ::after {
+  box-sizing: border-box;
+  border-width: 0;
+  border-style: solid;
+  border-color: hsl(var(--border));
+}
+
+.cui-root ::before,
+.cui-root ::after {
+  --tw-content: '';
+}
+
+.cui-root {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -moz-tab-size: 4;
+  tab-size: 4;
+  font-family: "Encode Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-feature-settings: normal;
+  font-variation-settings: normal;
+  -webkit-tap-highlight-color: transparent;
+  margin: 0;
+}
+
+.cui-root :where(hr) {
+  height: 0;
+  color: inherit;
+  border-top-width: 1px;
+}
+
+.cui-root :where(abbr[title]) {
+  text-decoration: underline dotted;
+}
+
+.cui-root :where(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.cui-root :where(a) {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+.cui-root :where(b, strong) {
+  font-weight: bolder;
+}
+
+.cui-root :where(code, kbd, samp, pre) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-feature-settings: normal;
+  font-variation-settings: normal;
+  font-size: 1em;
+}
+
+.cui-root :where(small) {
+  font-size: 80%;
+}
+
+.cui-root :where(sub, sup) {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+.cui-root :where(sub) {
+  bottom: -0.25em;
+}
+
+.cui-root :where(sup) {
+  top: -0.5em;
+}
+
+.cui-root :where(table) {
+  text-indent: 0;
+  border-color: inherit;
+  border-collapse: collapse;
+}
+
+.cui-root :where(button, input, optgroup, select, textarea) {
+  font-family: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  font-size: 100%;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+
+.cui-root :where(button, select) {
+  text-transform: none;
+}
+
+.cui-root :where(button, input[type='button'], input[type='reset'], input[type='submit']) {
+  -webkit-appearance: button;
+  appearance: button;
+  background-color: transparent;
+  background-image: none;
+}
+
+.cui-root :-moz-focusring {
+  outline: auto;
+}
+
+.cui-root :-moz-ui-invalid {
+  box-shadow: none;
+}
+
+.cui-root :where(progress) {
+  vertical-align: baseline;
+}
+
+.cui-root ::-webkit-inner-spin-button,
+.cui-root ::-webkit-outer-spin-button {
+  height: auto;
+}
+
+.cui-root :where([type='search']) {
+  -webkit-appearance: textfield;
+  appearance: textfield;
+  outline-offset: -2px;
+}
+
+.cui-root ::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+
+.cui-root ::-webkit-file-upload-button {
+  -webkit-appearance: button;
+  font: inherit;
+}
+
+.cui-root :where(summary) {
+  display: list-item;
+}
+
+.cui-root :where(blockquote, dl, dd, h1, h2, h3, h4, h5, h6, hr, figure, p, pre) {
+  margin: 0;
+}
+
+.cui-root :where(fieldset) {
+  margin: 0;
+  padding: 0;
+}
+
+.cui-root :where(legend) {
+  padding: 0;
+}
+
+.cui-root :where(ol, ul, menu) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cui-root :where(dialog) {
+  padding: 0;
+}
+
+.cui-root :where(textarea) {
+  resize: vertical;
+}
+
+.cui-root input::placeholder,
+.cui-root textarea::placeholder {
+  opacity: 1;
+  color: #9ca3af;
+}
+
+.cui-root :where(button, [role="button"]) {
+  cursor: pointer;
+}
+
+.cui-root :where(:disabled) {
+  cursor: default;
+}
+
+.cui-root :where(img, svg, video, canvas, audio, iframe, embed, object) {
+  display: block;
+  vertical-align: middle;
+}
+
+.cui-root :where(img, video) {
+  max-width: 100%;
+  height: auto;
+}
+
+.cui-root :where([hidden]:not([hidden="until-found"])) {
+  display: none;
+}
+
 /* The element ChatView renders. It fills its parent, which must have a height. */
 .cui-root.cui-view {
   position: relative;

@@ -29,12 +29,20 @@ const jsonResponse = (body: unknown, status = 200): Response =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-/** The response every endpoint the package does not serve resolves to. */
-export const unavailableResponse = (): Response =>
+const UNAVAILABLE_MESSAGE = 'Not available in the embedded chat view.';
+
+/**
+ * The response every endpoint the package does not serve resolves to. The
+ * message is also at the top level because some callers (the composer's slash
+ * command path) read `body.message || body.error` and would turn the `error`
+ * object into "[object Object]".
+ */
+export const unavailableResponse = (message: string = UNAVAILABLE_MESSAGE): Response =>
   jsonResponse(
     {
       success: false,
-      error: { code: 'UNAVAILABLE', message: 'Not available in the embedded chat view.' },
+      message,
+      error: { code: 'UNAVAILABLE', message },
     },
     501,
   );
@@ -122,6 +130,9 @@ const implemented = {
   /** The embedded chat has no slash commands, so the menu is empty rather than an error. */
   commands: {
     list: (..._args: unknown[]) => Promise.resolve(jsonResponse({ builtIn: [], custom: [] })),
+    /** A readable 501 so a command the composer tries to run shows a sentence, not "[object Object]". */
+    execute: (..._args: unknown[]) =>
+      Promise.resolve(unavailableResponse('Slash commands are not available in this chat.')),
   },
 
   providers: {
