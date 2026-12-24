@@ -127,16 +127,78 @@ export const UPLOAD_PATH_PREFIX = 'chat-ui-upload:';
 const emptySuccess = (data: unknown) => (..._args: unknown[]) => Promise.resolve(jsonResponse({ success: true, data }));
 
 const implemented = {
-  /** The embedded chat has no slash commands, so the menu is empty rather than an error. */
+  /**
+   * Custom slash commands come from the adapter when it offers them. There are no built-in ones: they act on
+   * CloudCLI's own server. Without the adapter methods the menu is empty rather than an error.
+   */
   commands: {
-    list: (..._args: unknown[]) => Promise.resolve(jsonResponse({ builtIn: [], custom: [] })),
-    /** A readable 501 so a command the composer tries to run shows a sentence, not "[object Object]". */
-    execute: (..._args: unknown[]) =>
-      Promise.resolve(unavailableResponse('Slash commands are not available in this chat.')),
+    list: async (..._args: unknown[]): Promise<Response> => {
+      const runtime = latestRuntime();
+      const list = runtime?.adapter.listCommands;
+      if (!runtime || !list) return jsonResponse({ builtIn: [], custom: [] });
+      try {
+        const found = await list.call(runtime.adapter, runtime.sessionId);
+        return jsonResponse({ builtIn: [], custom: found.commands });
+      } catch {
+        // A menu that cannot load is empty, not an error the composer has to explain.
+        return jsonResponse({ builtIn: [], custom: [] });
+      }
+    },
+    /** A readable error so a command that cannot run shows a sentence, not "[object Object]". */
+    execute: async (payload: unknown): Promise<Response> => {
+      const body = (payload ?? {}) as {
+        commandName?: string;
+        commandPath?: string;
+        args?: string[];
+        rawArgs?: string;
+        context?: { sessionId?: string | null };
+      };
+      const runtime = findRuntime(body.context?.sessionId) ?? latestRuntime();
+      const expand = runtime?.adapter.expandCommand;
+      if (!runtime || !expand || !body.commandName) {
+        return unavailableResponse('Slash commands are not available in this chat.');
+      }
+      try {
+        const out = await expand.call(runtime.adapter, runtime.sessionId, {
+          name: body.commandName,
+          path: body.commandPath,
+          args: body.args ?? [],
+          rawArgs: body.rawArgs ?? '',
+        });
+        return jsonResponse({ type: 'custom', command: body.commandName, content: out.content, hasBashCommands: !!out.hasBashCommands });
+      } catch (error) {
+        return unavailableResponse(error instanceof Error ? error.message : 'The command could not be run.');
+      }
+    },
   },
 
   providers: {
-    skills: emptySuccess({ skills: [] }),
+    /** Skills for the `/` menu. Picking one types its command into the composer, so nothing else is needed to run it. */
+    skills: async (..._args: unknown[]): Promise<Response> => {
+      const runtime = latestRuntime();
+      const list = runtime?.adapter.listCommands;
+      if (!runtime || !list) return jsonResponse({ success: true, data: { skills: [] } });
+      try {
+        const found = await list.call(runtime.adapter, runtime.sessionId);
+        return jsonResponse({ success: true, data: { skills: found.skills } });
+      } catch {
+        return jsonResponse({ success: true, data: { skills: [] } });
+      }
+    },
+    /**
+     * The counter's first value, before any page has set it: the newest page's usage, read through the adapter.
+     * A null `data` leaves the counter empty, as it is for an adapter that reports none.
+     */
+    sessionTokenUsage: async (sessionId: string): Promise<Response> => {
+      const runtime = findRuntime(sessionId);
+      if (!runtime) return jsonResponse({ success: false, error: 'No chat view is mounted.' }, 404);
+      try {
+        const page = await runtime.adapter.loadMessages(sessionId, { limit: 1, offset: 0 });
+        return jsonResponse({ success: true, data: page.tokenUsage ?? null });
+      } catch {
+        return jsonResponse({ success: true, data: null });
+      }
+    },
     /** No per-session model record exists, so the composer keeps its own default. */
     sessionActiveModel: emptySuccess({}),
 
@@ -165,6 +227,8 @@ const implemented = {
             messages: page.messages,
             total: page.total,
             hasMore: page.hasMore,
+            // CloudCLI's own pages carry it too, and the chat sets its token counter from it.
+            ...(page.tokenUsage ? { tokenUsage: page.tokenUsage } : {}),
           },
         });
       } catch (error) {

@@ -34,6 +34,18 @@ export declare interface ChatAdapter {
     readFile(sessionId: string, path: string): Promise<ChatFile>;
     /** Interrupts the running turn. Optional: without it the stop button does nothing. */
     abort?(sessionId: string): Promise<void>;
+    /** Lists the custom slash commands and skills for the `/` menu. Optional: without it the menu is empty. */
+    listCommands?(sessionId: string): Promise<ChatCommandList>;
+    /**
+     * Expands a custom command and its arguments into the message to send.
+     * Optional: without it a command the person picks shows a short error.
+     */
+    expandCommand?(sessionId: string, command: {
+        name: string;
+        path?: string;
+        args: string[];
+        rawArgs: string;
+    }): Promise<ChatCommandExpansion>;
 }
 
 /** A tool call waiting for a yes or no. */
@@ -62,6 +74,18 @@ export declare type ChatAttachment = {
     name?: string;
     mimeType?: string;
     size?: number;
+};
+
+/** What a custom command turns into: the text the chat sends as the message. */
+export declare type ChatCommandExpansion = {
+    content: string;
+    /** True when the command's body runs shell commands, so the chat asks first. */
+    hasBashCommands?: boolean;
+};
+
+export declare type ChatCommandList = {
+    commands: ChatSlashCommand[];
+    skills: ChatSkill[];
 };
 
 /** A file or image the chat links to, as bytes. */
@@ -104,6 +128,12 @@ export declare type ChatMessagePage = {
     total: number;
     /** True when messages older than this page exist. */
     hasMore: boolean;
+    /**
+     * The session's context-window usage, which the composer's token counter shows. The chat reads `used` (or the
+     * `inputTokens` and `outputTokens` sum), and the detail view reads `total`, the cache counts and `breakdown`.
+     * Leave it out and the counter stays empty.
+     */
+    tokenUsage?: Record<string, unknown>;
 };
 
 export declare type ChatSendAttachment = {
@@ -122,6 +152,25 @@ export declare type ChatSendOptions = {
     model?: string;
     /** The permission mode the composer had selected. */
     permissionMode?: string;
+};
+
+/** One skill for the `/` menu. `command` is what gets typed, with the slash. */
+export declare type ChatSkill = {
+    name: string;
+    command: string;
+    description?: string;
+    scope: string;
+    sourcePath?: string;
+};
+
+/** One custom slash command for the composer's `/` menu. `name` includes the slash. */
+export declare type ChatSlashCommand = {
+    name: string;
+    description?: string;
+    namespace?: string;
+    /** Where the command is defined. Handed back to `expandCommand` unchanged. */
+    path?: string;
+    metadata?: Record<string, unknown>;
 };
 
 export declare type ChatUnsubscribe = () => void;

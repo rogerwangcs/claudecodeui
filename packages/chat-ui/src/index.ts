@@ -8,6 +8,8 @@ export type {
   ChatAdapter,
   ChatApproval,
   ChatApprovalDecision,
+  ChatCommandExpansion,
+  ChatCommandList,
   ChatFile,
   ChatLoadOptions,
   ChatMessage,
@@ -15,6 +17,8 @@ export type {
   ChatMessagePage,
   ChatSendAttachment,
   ChatSendOptions,
+  ChatSkill,
+  ChatSlashCommand,
   ChatUnsubscribe,
 } from './adapter';
 
