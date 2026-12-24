@@ -27,3 +27,13 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* The reason shown under the composer while ChatView's composerDisabledReason is set. */
+.cui-root.cui-view > .cui-composer-notice {
+  flex: 0 0 auto;
+  padding: 0.5rem 1rem;
+  font-size: 0.8125rem;
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+  border-top: 1px solid hsl(var(--border));
+}

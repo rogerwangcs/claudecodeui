@@ -1,5 +1,5 @@
 import { CSSProperties } from 'react';
-import { JSX } from 'react';
+import { JSX as JSX_2 } from 'react';
 
 /** Where a background task — a spawned agent, a workflow run or a backgrounded command — stands: `stopped` is one whose session process ended before it reported, so no outcome exists and none is coming. */
 declare type BackgroundTaskStatus = 'running' | 'completed' | 'failed' | 'stopped';
@@ -131,7 +131,7 @@ export declare type ChatUnsubscribe = () => void;
  * tool approvals. It renders inside one wrapper element, which carries every
  * style the package adds, and needs a parent with a height.
  */
-export declare function ChatView({ sessionId, adapter, provider, title, showThinking, showRawParameters, sendByCtrlEnter, theme, onFileOpen, className, style, }: ChatViewProps): JSX.Element;
+export declare function ChatView({ sessionId, adapter: hostAdapter, provider, title, showThinking, showRawParameters, sendByCtrlEnter, theme, onFileOpen, composerDisabledReason, className, style, }: ChatViewProps): JSX_2.Element;
 
 export declare type ChatViewProps = {
     /** The agent session to show. The adapter is asked for this session's messages. */
@@ -152,6 +152,13 @@ export declare type ChatViewProps = {
     theme?: ThemeMode;
     /** Called when the chat asks to open a file, such as a path in a tool result. */
     onFileOpen?: (filePath: string) => void;
+    /**
+     * When set to a non-empty string, the composer cannot be used and the string
+     * is shown under it as the reason. Sending is also refused, so a keyboard
+     * shortcut that slips past the disabled composer fails with the same reason.
+     * Null, undefined or an empty string leave the composer as it is.
+     */
+    composerDisabledReason?: string | null;
     /** Extra class names for the wrapper element. Give it a height: the chat fills it. */
     className?: string;
     style?: CSSProperties;

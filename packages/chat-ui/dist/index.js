@@ -1,4 +1,4 @@
-import { C as o } from "./chunks/index-iPLX9qtZ.js";
+import { C as o } from "./chunks/index-D0EDZfai.js";
 export {
   o as ChatView
 };

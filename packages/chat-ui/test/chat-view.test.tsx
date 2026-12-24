@@ -164,6 +164,41 @@ describe('the adapter round trip', () => {
     await waitFor(() => expect(container.textContent).toContain('Also update the README'));
   });
 
+  test('composerDisabledReason shows the reason, makes the composer inert and refuses a send', async () => {
+    const reason = 'The agent is working. You can reply when it stops.';
+    const { adapter, container, rerender } = await renderConversation(createFixtureAdapter(), {
+      composerDisabledReason: reason,
+    });
+    const wrapper = wrapperOf(container)!;
+    expect(wrapper.querySelector('.cui-composer-notice')?.textContent).toBe(reason);
+    await waitFor(() => {
+      const form = wrapper.querySelector('[data-slot="prompt-input"]');
+      expect(form).not.toBeNull();
+      expect(form!.hasAttribute('inert')).toBe(true);
+    });
+
+    // A send that slips past the inert composer is refused by the adapter guard, not delivered.
+    const textarea = container.querySelector('textarea')!;
+    fireEvent.change(textarea, { target: { value: 'Too early' } });
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
+    await waitFor(() => expect(container.textContent).toContain(reason));
+    expect(adapter.calls.some((call) => call.method === 'sendMessage')).toBe(false);
+
+    // Clearing the reason restores the composer.
+    rerender(view(adapter, { composerDisabledReason: null }));
+    await waitFor(() => {
+      expect(wrapper.querySelector('.cui-composer-notice')).toBeNull();
+      expect(wrapper.querySelector('[data-slot="prompt-input"]')!.hasAttribute('inert')).toBe(false);
+    });
+  });
+
+  test('without composerDisabledReason the composer is not inert and no notice shows', async () => {
+    const { container } = await renderConversation();
+    const wrapper = wrapperOf(container)!;
+    expect(wrapper.querySelector('.cui-composer-notice')).toBeNull();
+    expect(wrapper.querySelector('[data-slot="prompt-input"]')?.hasAttribute('inert')).toBe(false);
+  });
+
   test('a pending approval is listed and Deny goes to adapter.decideApproval', async () => {
     const adapter = createFixtureAdapter(FIXTURE_MESSAGES, [
       { requestId: 'req-1', toolName: 'Bash', input: { command: 'rm -rf build' } },

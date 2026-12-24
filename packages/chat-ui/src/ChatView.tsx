@@ -36,6 +36,13 @@ export type ChatViewProps = {
   theme?: ThemeMode;
   /** Called when the chat asks to open a file, such as a path in a tool result. */
   onFileOpen?: (filePath: string) => void;
+  /**
+   * When set to a non-empty string, the composer cannot be used and the string
+   * is shown under it as the reason. Sending is also refused, so a keyboard
+   * shortcut that slips past the disabled composer fails with the same reason.
+   * Null, undefined or an empty string leave the composer as it is.
+   */
+  composerDisabledReason?: string | null;
   /** Extra class names for the wrapper element. Give it a height: the chat fills it. */
   className?: string;
   style?: CSSProperties;
@@ -96,7 +103,7 @@ function ChatSurface({
  */
 export function ChatView({
   sessionId,
-  adapter,
+  adapter: hostAdapter,
   provider = 'claude',
   title,
   showThinking = false,
@@ -104,9 +111,56 @@ export function ChatView({
   sendByCtrlEnter = false,
   theme = 'system',
   onFileOpen,
+  composerDisabledReason,
   className,
   style,
 }: ChatViewProps) {
+  const disabledReason = composerDisabledReason?.trim() ? composerDisabledReason : null;
+  const disabledReasonRef = useRef<string | null>(disabledReason);
+  disabledReasonRef.current = disabledReason;
+
+  // Stable for as long as the host's adapter is, so a reason that comes and
+  // goes does not re-subscribe the view. It refuses a send while a reason is set.
+  const adapter = useMemo<ChatAdapter>(() => {
+    const guarded = Object.create(hostAdapter) as ChatAdapter;
+    guarded.sendMessage = (id, content, options) => {
+      const reason = disabledReasonRef.current;
+      return reason ? Promise.reject(new Error(reason)) : hostAdapter.sendMessage(id, content, options);
+    };
+    return guarded;
+  }, [hostAdapter]);
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  // The composer is CloudCLI's own markup with no disabled switch, so it is made
+  // `inert` (no clicks, no focus, no typing) while a reason is set. It mounts
+  // and remounts as the chat re-renders, hence the observer.
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return undefined;
+    const apply = () => {
+      for (const form of wrapper.querySelectorAll<HTMLElement>('[data-slot="prompt-input"]')) {
+        if (disabledReason) {
+          if (!form.hasAttribute('inert')) form.setAttribute('inert', '');
+          form.style.opacity = '0.5';
+        } else if (form.hasAttribute('inert')) {
+          form.removeAttribute('inert');
+          form.style.opacity = '';
+        }
+      }
+    };
+    apply();
+    if (!disabledReason) return undefined;
+    const observer = new MutationObserver(apply);
+    observer.observe(wrapper, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      for (const form of wrapper.querySelectorAll<HTMLElement>('[data-slot="prompt-input"]')) {
+        form.removeAttribute('inert');
+        form.style.opacity = '';
+      }
+    };
+  }, [disabledReason]);
+
   const runtime = useMemo<ChatRuntime>(
     () => ({ adapter, sessionId, pendingUploads: new Map() }),
     [adapter, sessionId],
@@ -154,6 +208,8 @@ export function ChatView({
       className={cn('cui-root cui-view', isDark && 'dark', className)}
       style={style}
       data-chat-ui=""
+      data-composer-disabled={disabledReason ? '' : undefined}
+      ref={wrapperRef}
     >
       <ThemeProvider mode={theme}>
         <UiPreferencesProvider>
@@ -172,6 +228,11 @@ export function ChatView({
           </SessionProtectionProvider>
         </UiPreferencesProvider>
       </ThemeProvider>
+      {disabledReason ? (
+        <div className="cui-composer-notice" role="status">
+          {disabledReason}
+        </div>
+      ) : null}
     </div>
   );
 }
