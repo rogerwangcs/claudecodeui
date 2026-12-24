@@ -9,6 +9,9 @@ import { chatUiAliases, packageRoot, resolveUpstreamFromPackage } from './vite.s
 // Every other dependency is bundled, so the host installs nothing but React.
 export default defineConfig({
   root: packageRoot,
+  // Relative asset URLs. The default '/' puts url(/assets/KaTeX_*.woff2) in the
+  // stylesheet, which the host's bundler leaves alone and which 404s under a basePath.
+  base: './',
   plugins: [
     resolveUpstreamFromPackage(),
     react(),
