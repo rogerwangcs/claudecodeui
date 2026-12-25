@@ -126,6 +126,18 @@ export const UPLOAD_PATH_PREFIX = 'chat-ui-upload:';
 
 const emptySuccess = (data: unknown) => (..._args: unknown[]) => Promise.resolve(jsonResponse({ success: true, data }));
 
+/**
+ * A queue request's failure in the envelope the composer reads: the status and
+ * `error.code` are what it turns into its "cannot be combined" text.
+ */
+function queueFailure(error: unknown): Response {
+  const failure = error as { code?: unknown; status?: unknown } | null;
+  const message = error instanceof Error && error.message ? error.message : 'Failed to queue message.';
+  const status = typeof failure?.status === 'number' && failure.status >= 400 && failure.status < 600 ? failure.status : 502;
+  const code = typeof failure?.code === 'string' ? failure.code : 'QUEUE_FAILED';
+  return jsonResponse({ success: false, message, error: { code, message } }, status);
+}
+
 const implemented = {
   /**
    * Custom slash commands come from the adapter when it offers them. There are no built-in ones: they act on
@@ -172,6 +184,54 @@ const implemented = {
     },
   },
 
+  /**
+   * The queue of messages sent while a turn runs. The host owns it, as CloudCLI's server does, through the adapter. The scope
+   * is a session id; one that is not (`project:<id>`) goes to the newest page. Without the adapter methods both answer 501.
+   */
+  user: {
+    appendQueuedMessage: async (scope: string, message: unknown): Promise<Response> => {
+      const runtime = findRuntime(scope) ?? latestRuntime();
+      const queue = runtime?.adapter.queueMessage;
+      if (!runtime || !queue) return unavailableResponse('Queuing messages is not available in this chat.');
+      try {
+        const result = await queue.call(runtime.adapter, runtime.sessionId, message as Parameters<typeof queue>[1]);
+        return jsonResponse({ success: true, queuedMessage: result.queuedMessage, appended: result.appended });
+      } catch (error) {
+        return queueFailure(error);
+      }
+    },
+    /**
+     * The chat's drafts as the server holds them. Only the open session has one, carrying the host's queued message. The text is the
+     * browser's own copy, since the host keeps none and a blank text here would wipe what is being typed.
+     */
+    drafts: async (): Promise<Response> => {
+      const runtime = latestRuntime();
+      const read = runtime?.adapter.getQueuedMessage;
+      if (!runtime || !read) return unavailableResponse('Queuing messages is not available in this chat.');
+      try {
+        const queuedMessage = await read.call(runtime.adapter, runtime.sessionId);
+        const { readDraftText } = await import('../../../../src/shared/chatDrafts');
+        return jsonResponse({
+          success: true,
+          drafts: [{ scope: runtime.sessionId, text: readDraftText(runtime.sessionId), queuedMessage }],
+        });
+      } catch (error) {
+        return queueFailure(error);
+      }
+    },
+    clearQueuedMessage: async (scope: string): Promise<Response> => {
+      const runtime = findRuntime(scope) ?? latestRuntime();
+      const clear = runtime?.adapter.clearQueuedMessage;
+      if (!runtime || !clear) return unavailableResponse('Queuing messages is not available in this chat.');
+      try {
+        await clear.call(runtime.adapter, runtime.sessionId);
+        return jsonResponse({ success: true });
+      } catch (error) {
+        return queueFailure(error);
+      }
+    },
+  },
+
   providers: {
     /** Skills for the `/` menu. Picking one types its command into the composer, so nothing else is needed to run it. */
     skills: async (..._args: unknown[]): Promise<Response> => {
@@ -201,6 +261,39 @@ const implemented = {
     },
     /** No per-session model record exists, so the composer keeps its own default. */
     sessionActiveModel: emptySuccess({}),
+
+    /**
+     * The mode switcher's list and default, the same for every provider. Only the mode fields are filled in: the other flags stay
+     * unset, as they were while this call answered 501, so nothing else in the composer changes.
+     */
+    capabilities: async (): Promise<Response> => {
+      const config = latestRuntime()?.adapter.permissionModes;
+      if (!config) return unavailableResponse('Permission modes are not available in this chat.');
+      const providers = ['claude', 'cursor', 'codex', 'opencode'].map((provider) => ({
+        provider,
+        permissionModes: config.modes,
+        defaultPermissionMode: config.default,
+        supportsImages: false,
+        supportsFiles: false,
+        supportsAbort: false,
+        supportsPermissionRequests: false,
+        supportsTokenUsage: false,
+      }));
+      return jsonResponse({ success: true, data: { providers } });
+    },
+
+    /**
+     * A pick is kept by the browser (per session and per provider) and travels with each message, so there is nothing to save here.
+     * A refusal would make the composer take the pick back.
+     */
+    setSessionActivePermissionMode: async (_provider: string, _sessionId: string, mode: string): Promise<Response> => {
+      const config = latestRuntime()?.adapter.permissionModes;
+      if (!config) return unavailableResponse('Permission modes are not available in this chat.');
+      if (!config.modes.includes(mode)) {
+        return jsonResponse({ success: false, error: { code: 'INVALID_MODE', message: `${mode} is not a mode of this chat.` } }, 400);
+      }
+      return jsonResponse({ success: true, data: { permissionMode: mode } });
+    },
 
     /**
      * History pages. The adapter pages from the tail of the transcript, the
@@ -281,6 +374,7 @@ export const api = withUnavailableFallback(
   Object.assign({}, implemented, {
     commands: withUnavailableFallback(implemented.commands),
     providers: withUnavailableFallback(implemented.providers),
+    user: withUnavailableFallback(implemented.user),
     assets: withUnavailableFallback(implemented.assets),
   }),
 );

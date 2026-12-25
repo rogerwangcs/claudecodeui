@@ -46,6 +46,31 @@ export declare interface ChatAdapter {
         args: string[];
         rawArgs: string;
     }): Promise<ChatCommandExpansion>;
+    /**
+     * Queues a message the composer sent while a turn was running, and resolves
+     * with the message that is now queued. The host owns the queue and sends the
+     * message when the session is next idle, so nothing is sent twice. A message
+     * queued behind one already waiting is combined into it (`appended` is true).
+     * Throw an error with a `code` (see {@link ChatQueueError}) to refuse one.
+     * Optional: without it the composer shows "Failed to queue message".
+     */
+    queueMessage?(sessionId: string, message: ChatQueuedMessage): Promise<ChatQueueResult>;
+    /** Removes the session's queued message (edited back into the composer or deleted). Optional, with `queueMessage`. */
+    clearQueuedMessage?(sessionId: string): Promise<void>;
+    /**
+     * The message still waiting in the session's queue, or null once the host has sent it. The chat asks while its queued card is shown,
+     * which is how the card learns that the message went out. Optional, with `queueMessage`.
+     */
+    getQueuedMessage?(sessionId: string): Promise<ChatQueuedMessage | null>;
+    /**
+     * The permission modes the host honours, in menu order, and the one a chat starts in. The mode switcher shows these for every
+     * provider, and the picked mode reaches `sendMessage` as `options.permissionMode`. Optional: without it the switcher keeps CloudCLI's
+     * own list, whose picks the host cannot save.
+     */
+    permissionModes?: {
+        modes: string[];
+        default: string;
+    };
 }
 
 /** A tool call waiting for a yes or no. */
@@ -134,6 +159,33 @@ export declare type ChatMessagePage = {
      * Leave it out and the counter stays empty.
      */
     tokenUsage?: Record<string, unknown>;
+};
+
+/**
+ * A message the composer queued while a turn was running, to be sent when the
+ * session is next idle. `options` is what the composer sent along (model,
+ * permission mode, ...) and `attachments` the descriptors of uploaded files.
+ */
+export declare type ChatQueuedMessage = {
+    content: string;
+    options?: Record<string, unknown>;
+    attachments?: unknown[];
+};
+
+/**
+ * What a failing `queueMessage` or `clearQueuedMessage` can throw. `code` and
+ * `status` (an HTTP-like status) are passed on to the composer;
+ * `QUEUED_MESSAGE_NOT_COMBINABLE` makes it show its own "cannot be combined" text.
+ */
+export declare type ChatQueueError = Error & {
+    code?: string;
+    status?: number;
+};
+
+/** What `queueMessage` resolves to: the message that is now queued, and whether it was added to one already waiting. */
+export declare type ChatQueueResult = {
+    queuedMessage: ChatQueuedMessage;
+    appended: boolean;
 };
 
 export declare type ChatSendAttachment = {
