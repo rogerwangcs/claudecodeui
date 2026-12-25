@@ -1,0 +1,3 @@
+# CloudCLI's root .gitignore ignores every `dist/`. This package ships its
+# prebuilt dist/ (the host depends on it through a submodule), so it is tracked.
+!/dist/

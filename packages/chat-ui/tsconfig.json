@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "baseUrl": ".",
+    "paths": {
+      "@/shared/api": ["src/aliases/api.ts"],
+      "@/shared/context/WebSocketContext": ["src/aliases/websocket-context.tsx"],
+      "@/shared/context/ThemeContext": ["src/aliases/theme-context.tsx"],
+      "@/modules/task-master": ["src/aliases/task-master.tsx"],
+      "@/modules/command-palette": ["src/aliases/command-palette.ts"],
+      "@/modules/plugins": ["src/aliases/plugins.tsx"],
+      "@/modules/code-editor": ["src/aliases/code-editor.ts"],
+      "@/*": ["../../src/*"],
+      "*": ["./node_modules/@types/*", "./node_modules/*"]
+    },
+    "skipLibCheck": true,
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "allowJs": false,
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "test", "vite.shared.ts", "vite.config.ts", "vitest.config.ts"]
+}
